@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1a2e">
+<title>DostavkaRace</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1a1a2e;
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    color: #fff;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none;
+    position: fixed;
+  }
+  #game { position: absolute; inset: 0; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  #ui {
+    position: absolute;
+    top: calc(8px + env(safe-area-inset-top));
+    left: 8px; right: 8px;
+    display: flex; justify-content: space-between; gap: 6px;
+    pointer-events: none; z-index: 5;
+  }
+  .stat {
+    background: rgba(0,0,0,0.7);
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 2px solid rgba(255,100,0,0.6);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    text-align: center; flex: 1;
+    white-space: nowrap;
+  }
+  #money { color: #ffd700; font-size: 16px; }
+  #deliveries { color: #4ecdc4; font-size: 16px; }
+  #speed { color: #ff6400; font-size: 16px; }
+
+  #shopBtn {
+    position: absolute;
+    top: calc(58px + env(safe-area-inset-top));
+    right: 8px;
+    width: 60px; height: 60px;
+    background: linear-gradient(135deg, #ffd700, #ff9500);
+    border-radius: 16px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 26px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(255,150,0,0.5);
+    z-index: 8;
+    border: 2px solid rgba(255,255,255,0.3);
+    transition: transform 0.15s;
+  }
+  #shopBtn:active { transform: scale(0.92); }
+  #shopBtn .lbl {
+    font-size: 8px; font-weight: 800;
+    margin-top: 1px; color: #1a1a2e;
+    letter-spacing: 0.3px;
+  }
+
+  #musicBtn {
+    position: absolute;
+    top: calc(58px + env(safe-area-inset-top));
+    right: 76px;
+    width: 44px; height: 44px;
+    background: rgba(0,0,0,0.6);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    cursor: pointer;
+    z-index: 8;
+    border: 2px solid rgba(255,255,255,0.3);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  #musicBtn.muted { opacity: 0.5; }
+
+  #resetBtn {
+    position: absolute;
+    top: calc(110px + env(safe-area-inset-top));
+    right: 8px;
+    width: 44px; height: 44px;
+    background: rgba(0,0,0,0.6);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    cursor: pointer;
+    z-index: 8;
+    border: 2px solid rgba(255,255,255,0.3);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  #resetBtn:active { background: rgba(255,50,50,0.4); }
+
+  #speedBar {
+    position: absolute;
+    right: 10px;
+    top: 175px;
+    width: 8px; height: 100px;
+    background: rgba(0,0,0,0.5);
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.2);
+    z-index: 5;
+    pointer-events: none;
+  }
+  #speedFill {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(to top, #4ecdc4, #ffd700, #ff6400);
+    height: 0%;
+    transition: height 0.1s;
+    border-radius: 4px;
+  }
+
+  #saveIndicator {
+    position: absolute;
+    top: calc(8px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%) translateY(-30px);
+    background: rgba(78,205,196,0.95);
+    color: #0a2a2a;
+    padding: 6px 14px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 800;
+    z-index: 12;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #saveIndicator.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  #notif {
+    position: absolute;
+    left: 50%; top: 42%;
+    transform: translate(-50%, -50%) scale(0.8);
+    font-size: 26px; font-weight: 900;
+    opacity: 0;
+    transition: all 0.25s;
+    pointer-events: none;
+    z-index: 15;
+    text-shadow: 0 0 20px currentColor, 0 0 40px currentColor;
+    white-space: nowrap;
+  }
+
+  #shop {
+    position: absolute; inset: 0;
+    background: rgba(10, 10, 20, 0.96);
+    display: none; flex-direction: column;
+    z-index: 30;
+    padding: 20px 12px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  #shop.open { display: flex; }
+  #shop .header {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-bottom: 15px; padding: 0 5px;
+    gap: 10px;
+  }
+  #shop h2 {
+    font-size: 24px; font-weight: 900;
+    background: linear-gradient(135deg, #ffd700, #ff6400);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  #shop .balance {
+    font-size: 18px; font-weight: 800; color: #ffd700;
+    background: rgba(255,215,0,0.1);
+    padding: 6px 14px; border-radius: 12px;
+    border: 2px solid rgba(255,215,0,0.4);
+  }
+  #shop .close {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; font-weight: 900;
+    flex-shrink: 0;
+  }
+  #shop .close:active { background: rgba(255,255,255,0.2); }
+
+  #carList {
+    flex: 1; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex; flex-direction: column;
+    gap: 10px; padding-bottom: 10px;
+  }
+  .car-card {
+    display: flex; align-items: center; gap: 12px;
+    background: linear-gradient(135deg, rgba(40,40,60,0.9), rgba(25,25,40,0.9));
+    border: 2px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 12px;
+    transition: all 0.2s;
+  }
+  .car-card.owned {
+    border-color: rgba(78,205,196,0.5);
+    background: linear-gradient(135deg, rgba(30,60,60,0.9), rgba(20,40,40,0.9));
+  }
+  .car-card.current {
+    border-color: #ffd700;
+    box-shadow: 0 0 20px rgba(255,215,0,0.4);
+    background: linear-gradient(135deg, rgba(60,50,20,0.9), rgba(40,30,10,0.9));
+  }
+  .car-card.locked { opacity: 0.85; }
+  .car-emoji {
+    font-size: 44px; width: 60px;
+    text-align: center; flex-shrink: 0;
+    filter: drop-shadow(0 0 10px rgba(255,150,0,0.3));
+  }
+  .car-info { flex: 1; min-width: 0; }
+  .car-name {
+    font-size: 16px; font-weight: 800;
+    margin-bottom: 4px;
+    display: flex; align-items: center; gap: 6px;
+    flex-wrap: wrap;
+  }
+  .car-tier {
+    font-size: 9px; padding: 2px 6px;
+    border-radius: 5px; font-weight: 900;
+    letter-spacing: 0.5px;
+  }
+  .tier-1 { background: #666; color: #fff; }
+  .tier-2 { background: #4a4a8a; color: #fff; }
+  .tier-3 { background: #6a4a8a; color: #fff; }
+  .tier-4 { background: #8a4a6a; color: #fff; }
+  .tier-5 { background: linear-gradient(135deg, #ffd700, #ff6400); color: #1a1a2e; }
+  .car-desc {
+    font-size: 11px; opacity: 0.7;
+    line-height: 1.35;
+  }
+  .car-max {
+    font-size: 11px; color: #ff6400;
+    font-weight: 700; margin-top: 3px;
+  }
+  .car-action { flex-shrink: 0; }
+  .car-buy {
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 14px; font-weight: 800;
+    border: none; cursor: pointer; color: #fff;
+    background: linear-gradient(135deg, #ff6400, #ff9500);
+    box-shadow: 0 4px 12px rgba(255,100,0,0.4);
+    min-width: 85px; text-align: center;
+    transition: transform 0.15s;
+  }
+  .car-buy:active { transform: scale(0.94); }
+  .car-buy:disabled {
+    background: #444; box-shadow: none;
+    cursor: not-allowed; opacity: 0.6;
+  }
+  .car-buy.equipped {
+    background: linear-gradient(135deg, #4ecdc4, #2a9d8f);
+    box-shadow: 0 4px 12px rgba(78,205,196,0.4);
+  }
+  .car-buy.equip {
+    background: linear-gradient(135deg, #4ecdc4, #2a9d8f);
+    box-shadow: 0 4px 12px rgba(78,205,196,0.4);
+  }
+
+  #startScreen {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, #1a1a2e 0%, #2a1a3e 50%, #3a1a2e 100%);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; padding: 30px 20px; text-align: center;
+    z-index: 20;
+  }
+  #startScreen h1 {
+    font-size: clamp(32px, 10vw, 52px);
+    background: linear-gradient(135deg, #ffd700, #ff6400);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.1; font-weight: 900;
+    filter: drop-shadow(0 0 20px rgba(255,100,0,0.4));
+    letter-spacing: -1px;
+  }
+  #startScreen .sub { font-size: 14px; opacity: 0.85; line-height: 1.6; }
+  #startScreen .hint {
+    font-size: 12px; opacity: 0.6;
+    line-height: 1.8; max-width: 300px;
+    margin-top: 10px;
+  }
+  #startScreen .saved {
+    color: #4ecdc4;
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 4px;
+    opacity: 0.9;
+  }
+  .big-btn {
+    padding: 18px 55px;
+    font-size: 19px;
+    background: linear-gradient(135deg, #ff6400, #ff9500);
+    border: none; border-radius: 16px;
+    cursor: pointer; font-weight: 800; color: #fff;
+    box-shadow: 0 8px 30px rgba(255,100,0,0.5);
+    letter-spacing: 1px;
+    -webkit-appearance: none; appearance: none;
+    touch-action: manipulation;
+    transition: transform 0.15s;
+  }
+  .big-btn:active { transform: scale(0.94); }
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="canvas"></canvas>
+
+  <div id="ui">
+    <div class="stat" id="money">0 ₽</div>
+    <div class="stat" id="deliveries">0</div>
+    <div class="stat" id="speed">0 км/ч</div>
+  </div>
+
+  <div id="musicBtn">🔇</div>
+  <div id="shopBtn">🛒<div class="lbl">МАГАЗИН</div></div>
+  <div id="resetBtn" title="Сбросить прогресс">🗑️</div>
+
+  <div id="speedBar"><div id="speedFill"></div></div>
+  <div id="saveIndicator">💾 Сохранено</div>
+  <div id="notif"></div>
+
+  <div id="shop">
+    <div class="header">
+      <h2>🛒 Гараж</h2>
+      <div class="balance" id="shopBalance">0 ₽</div>
+      <div class="close" id="closeShop">✕</div>
+    </div>
+    <div id="carList"></div>
+  </div>
+
+  <div id="startScreen">
+    <h1>DostavkaRace</h1>
+    <div class="sub">Живой город · Реальные тачки</div>
+    <button class="big-btn" id="startBtn">ПОЕХАЛИ!</button>
+    <div class="saved" id="savedInfo"></div>
+    <div class="hint">
+      🍔 возьми заказ → 🏠 доставь<br>
+      Копи деньги и улучшай транспорт<br>
+      💾 прогресс сохраняется автоматически
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth || 360;
+    H = window.innerHeight || 640;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function() { setTimeout(resize, 150); });
+  resize();
+
+  var TILE = 220;
+  var ROAD_W = 80;
+  var BUILDING_SIZE = TILE - ROAD_W;
+  var KMH_FACTOR = 19.5;
+  var PICKUP_RADIUS = 45;
+
+  var SAVE_KEY = 'foodSave_v2';
+  var storageAvailable = { local: false, session: false, name: false };
+
+  function testStorage(type) {
+    try {
+      if (type === 'local') {
+        localStorage.setItem('__test__', '1');
+        localStorage.removeItem('__test__');
+        return true;
+      } else if (type === 'session') {
+        sessionStorage.setItem('__test__', '1');
+        sessionStorage.removeItem('__test__');
+        return true;
+      }
+    } catch(e) { return false; }
+    return false;
+  }
+
+  storageAvailable.local = testStorage('local');
+  storageAvailable.session = testStorage('session');
+  storageAvailable.name = true;
+
+  function saveProgress(data) {
+    var json = JSON.stringify(data);
+    if (storageAvailable.local) { try { localStorage.setItem(SAVE_KEY, json); } catch(e) {} }
+    if (storageAvailable.session) { try { sessionStorage.setItem(SAVE_KEY, json); } catch(e) {} }
+    try { window.name = JSON.stringify({ __foodSave__: true, data: data }); } catch(e) {}
+    try {
+      if (history.replaceState) {
+        var encoded = btoa(encodeURIComponent(json)).slice(0, 1800);
+        history.replaceState(null, '', '#' + encoded);
+      }
+    } catch(e) {}
+  }
+
+  function loadProgress() {
+    if (storageAvailable.local) {
+      try {
+        var s = localStorage.getItem(SAVE_KEY);
+        if (s) { var d = JSON.parse(s); if (d && d.savedAt) return d; }
+      } catch(e) {}
+    }
+    if (storageAvailable.session) {
+      try {
+        var s2 = sessionStorage.getItem(SAVE_KEY);
+        if (s2) { var d2 = JSON.parse(s2); if (d2 && d2.savedAt) return d2; }
+      } catch(e) {}
+    }
+    try {
+      if (window.name) {
+        var parsed = JSON.parse(window.name);
+        if (parsed && parsed.__foodSave__ && parsed.data) return parsed.data;
+      }
+    } catch(e) {}
+    try {
+      if (location.hash && location.hash.length > 10) {
+        var enc = location.hash.slice(1);
+        var json = decodeURIComponent(atob(enc));
+        var d3 = JSON.parse(json);
+        if (d3 && d3.savedAt) return d3;
+      }
+    } catch(e) {}
+    return null;
+  }
+
+  function clearProgress() {
+    try { localStorage.removeItem(SAVE_KEY); } catch(e) {}
+    try { sessionStorage.removeItem(SAVE_KEY); } catch(e) {}
+    try { window.name = ''; } catch(e) {}
+    try { if (history.replaceState) history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
+  }
+
+  var audioCtx = null;
+  var masterGain = null;
+  var musicPlaying = false;
+  var musicMuted = false;
+  var musicTimer = null;
+  var nextNoteTime = 0;
+  var currentStep = 0;
+  var BPM = 82;
+  var stepDuration = 60 / BPM / 2;
+
+  var CHORDS = [
+    [57, 60, 64, 67],
+    [53, 57, 60, 64],
+    [48, 52, 55, 59],
+    [55, 59, 62, 64]
+  ];
+
+  var MELODY = [
+    76, 0, 72, 74, 76, 0, 79, 0,
+    77, 0, 76, 0, 72, 0, 0, 0,
+    76, 0, 79, 0, 81, 79, 76, 0,
+    74, 0, 72, 0, 69, 0, 0, 0
+  ];
+
+  function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  function playNote(freq, startTime, duration, type, volume, attack, release) {
+    if (!audioCtx || !masterGain) return;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    var filter = audioCtx.createBiquadFilter();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200;
+    filter.Q.value = 0.5;
+    var att = attack || 0.02;
+    var rel = release || 0.3;
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + att);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + rel);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    osc.start(startTime);
+    osc.stop(startTime + duration + rel + 0.1);
+  }
+
+  function playHat(startTime, volume) {
+    if (!audioCtx || !masterGain) return;
+    var bufferSize = audioCtx.sampleRate * 0.05;
+    var buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    var source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    var filter = audioCtx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 7000;
+    var gain = audioCtx.createGain();
+    gain.gain.value = volume;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    source.start(startTime);
+  }
+
+  function playKick(startTime, volume) {
+    if (!audioCtx || !masterGain) return;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, startTime);
+    osc.frequency.exponentialRampToValueAtTime(40, startTime + 0.15);
+    gain.gain.setValueAtTime(volume, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(startTime);
+    osc.stop(startTime + 0.3);
+  }
+
+  function scheduleMusic() {
+    if (!musicPlaying || !audioCtx) return;
+    var lookAhead = audioCtx.currentTime + 0.15;
+    while (nextNoteTime < lookAhead) {
+      var step = currentStep % 32;
+      var beatInBar = step % 8;
+      if (beatInBar === 0) {
+        var chord = CHORDS[Math.floor(step / 8)];
+        for (var i = 0; i < chord.length; i++) {
+          playNote(midiToFreq(chord[i]), nextNoteTime, stepDuration * 6, 'sine', 0.06, 0.15, 0.6);
+        }
+      }
+      var note = MELODY[step];
+      if (note > 0) playNote(midiToFreq(note), nextNoteTime, stepDuration * 1.2, 'triangle', 0.08, 0.01, 0.4);
+      if (beatInBar === 0 || beatInBar === 4) {
+        var bassMidi = CHORDS[Math.floor(step / 8)][0] - 12;
+        playNote(midiToFreq(bassMidi), nextNoteTime, stepDuration * 1.8, 'sine', 0.12, 0.01, 0.3);
+        playKick(nextNoteTime, 0.18);
+      }
+      if (step % 2 === 0) playHat(nextNoteTime, 0.025);
+      nextNoteTime += stepDuration;
+      currentStep++;
+    }
+    musicTimer = setTimeout(scheduleMusic, 50);
+  }
+
+  function startMusic() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+      }
+      if (!masterGain) {
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.35;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().then(beginMusicPlayback).catch(function(){});
+      } else {
+        beginMusicPlayback();
+      }
+    } catch(e) {}
+  }
+
+  function beginMusicPlayback() {
+    if (musicPlaying) return;
+    musicPlaying = true;
+    currentStep = 0;
+    nextNoteTime = audioCtx.currentTime + 0.1;
+    updateMusicButton();
+    scheduleMusic();
+  }
+
+  function stopMusic() {
+    musicPlaying = false;
+    if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; }
+    updateMusicButton();
+  }
+
+  function updateMusicButton() {
+    var btn = document.getElementById('musicBtn');
+    if (!btn) return;
+    if (musicMuted || !musicPlaying) { btn.classList.add('muted'); btn.textContent = '🔇'; }
+    else { btn.classList.remove('muted'); btn.textContent = '🎵'; }
+  }
+
+  function toggleMusic() {
+    if (!audioCtx) { startMusic(); return; }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (musicMuted) {
+      musicMuted = false;
+      if (!musicPlaying) beginMusicPlayback();
+    } else {
+      musicMuted = true;
+      if (masterGain) {
+        masterGain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+        masterGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.1);
+      }
+      setTimeout(function() { if (musicMuted) stopMusic(); }, 120);
+    }
+    updateMusicButton();
+  }
+
+  var CARS = [
+    { id: 'rusty', name: 'Ржавая развалюха', emoji: '🚲', tier: 1, price: 0, maxSpeedKmh: 50, accel: 0.04, desc: 'Досталась от деда. Дребезжит, но едет.' },
+    { id: 'scooter', name: 'Старый мопед', emoji: '🛵', tier: 1, price: 650, maxSpeedKmh: 65, accel: 0.055, desc: 'Всё ещё развалюха, но быстрее.' },
+    { id: 'moto', name: 'Городской мотоцикл', emoji: '🏍️', tier: 2, price: 1800, maxSpeedKmh: 85, accel: 0.07, desc: 'Юркий и надёжный. Классика доставки.' },
+    { id: 'sportbike', name: 'Спортбайк', emoji: '🏎️', tier: 3, price: 4500, maxSpeedKmh: 110, accel: 0.1, desc: 'Скорость! Ветер в шлеме и адреналин.' },
+    { id: 'superbike', name: 'Супербайк', emoji
